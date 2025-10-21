@@ -12,10 +12,7 @@ struct ProjectsScreen: View {
 
     var body: some View {
         NavigationStack(path: $coordinator.path) {
-            if viewModel.isLoading {
-                Loader(progress: $loaderProgress, animated: true)
-                    .frame(width: 64, height: 64)
-            } else {
+            ZStack {
                 List {
                     Section {
                         ForEach(filteredProjects) { project in
@@ -26,16 +23,23 @@ struct ProjectsScreen: View {
                     }
                 }
                 .searchable(text: $searchText, prompt: "Search Projects...")
-                .navigationTitle("Projects")
-                .navigationDestination(for: Project.self) { project in
-                    ProjectDetailScreen(project: project)
-                }
-                .navigationDestination(for: WorkItem.self) { item in
-                    WorkItemDetailView(item: item)
+
+                if viewModel.isLoading {
+                    // Centered loader overlay while keeping navigation configuration stable
+                    Loader(progress: $loaderProgress, animated: true)
+                        .frame(width: 64, height: 64)
                 }
             }
+            .disabled(viewModel.isLoading)
+            .navigationTitle("Projects")
+            .navigationDestination(for: Project.self) { project in
+                ProjectDetailScreen(project: project)
+            }
+            .navigationDestination(for: WorkItem.self) { item in
+                WorkItemDetailView(item: item)
+            }
         }
-        .onAppear { viewModel.loadProjects() }
+        .task { await viewModel.loadProjects() }
     }
 
     var filteredProjects: [Project] {

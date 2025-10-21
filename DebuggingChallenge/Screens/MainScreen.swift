@@ -36,22 +36,38 @@ import SwiftUI
  */
 
 struct MainScreen: View {
-    @ObservedObject private var coordinator = MainCoordinator()
+    private enum Tab: Hashable {
+        case projects
+        case analytics
+    }
 
+    @ObservedObject private var coordinator = MainCoordinator()
+    @State private var selectedTab: Tab = .projects
+    @State private var projectsViewModel = ProjectsViewModel(projectService: MockProjectService())
+    @State private var analyticsViewModel = AnalyticsViewModel(
+        analyticsService: MockAnalyticsService(),
+        projectService: MockProjectService()
+    )
     var body: some View {
-        TabView {
-            ProjectsScreen(viewModel: ProjectsViewModel(projectService: MockProjectService()))
+        TabView(selection: $selectedTab) {
+            ProjectsScreen(viewModel: projectsViewModel)
+                .tag(Tab.projects)
                 .tabItem {
                     Label("Projects", systemImage: "folder")
                 }
-            AnalyticsScreen(
-                viewModel: AnalyticsViewModel(
-                    analyticsService: MockAnalyticsService(),
-                    projectService: MockProjectService()
-                )
-            )
-            .tabItem {
-                Label("Analytics", systemImage: "chart.bar")
+            AnalyticsScreen(viewModel: analyticsViewModel)
+                .tag(Tab.analytics)
+                .tabItem {
+                    Label("Analytics", systemImage: "chart.bar")
+                }
+        }
+        .onChange(of: selectedTab) { newValue in
+            // Execute code when tab changes
+            switch newValue {
+            case .projects:
+                coordinator.popToRoot()
+            case .analytics:
+                coordinator.popToRoot()
             }
         }
         .environmentObject(coordinator)

@@ -20,12 +20,13 @@ struct LoginScreen: View {
     @StateObject var auth = AuthenticationManager()
     let onSuccess: () -> Void
 
-    @State var sessionService: SessionService = DefaultSessionService()
+    @State var bannerSessionService: SessionService = DefaultSessionService()
+    @State var formSessionService: SessionService = DefaultSessionService()
 
     var body: some View {
         VStack(spacing: 32) {
-            SecurityBannerView(sessionService: sessionService)
-            LoginFormView(sessionService: sessionService, onSuccess: onSuccess)
+            SecurityBannerView(sessionService: bannerSessionService)
+            LoginFormView(sessionService: formSessionService, onSuccess: onSuccess)
         }
         .padding(24)
         .frame(maxWidth: 500)

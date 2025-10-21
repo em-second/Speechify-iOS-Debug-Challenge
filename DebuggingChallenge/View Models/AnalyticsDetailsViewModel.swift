@@ -1,6 +1,7 @@
 import Combine
 
-class AnalyticsDetailsViewModel: ObservableObject {
+@MainActor
+final class AnalyticsDetailsViewModel: ObservableObject {
     @Published var recentProjects: [Project] = []
     @Published var isLoading: Bool = false
     let projectService: ProjectService
@@ -9,12 +10,11 @@ class AnalyticsDetailsViewModel: ObservableObject {
         self.projectService = projectService
     }
 
-    func loadRecentProjects() {
-        Task {
-            isLoading = true
-            let projects = await projectService.fetchProjects()
-            recentProjects = projects
-            isLoading = false
-        }
+    func loadRecentProjects() async {
+        isLoading = true
+        let projects = await projectService.fetchProjects()
+        self.recentProjects = projects
+        self.isLoading = false
     }
 }
+

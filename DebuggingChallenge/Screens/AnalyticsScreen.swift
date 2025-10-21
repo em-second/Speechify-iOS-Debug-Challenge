@@ -11,10 +11,7 @@ struct AnalyticsScreen: View {
 
     var body: some View {
         NavigationStack(path: $coordinator.path) {
-            if viewModel.isLoading {
-                Loader(progress: $loaderProgress, animated: true)
-                    .frame(width: 64, height: 64)
-            } else {
+            ZStack {
                 List {
                     Section("Key Metrics") {
                         ForEach(viewModel.analyticsDetails) { item in
@@ -33,21 +30,28 @@ struct AnalyticsScreen: View {
                         }
                     }
                 }
-                .navigationTitle("Analytics")
-                .navigationDestination(for: Project.self) { project in
-                    ProjectDetailScreen(project: project)
-                }
-                .navigationDestination(for: WorkItem.self) { item in
-                    WorkItemDetailView(item: item)
-                }
-                .navigationDestination(for: AnalyticsDetails.self) { details in
-                    AnalyticsDetailsScreen(
-                        details: details,
-                        viewModel: AnalyticsDetailsViewModel(projectService: viewModel.projectService)
-                    )
+
+                if viewModel.isLoading {
+                    // Centered loader overlay while keeping navigation configuration stable
+                    Loader(progress: $loaderProgress, animated: true)
+                        .frame(width: 64, height: 64)
                 }
             }
+            .disabled(viewModel.isLoading)
+            .navigationTitle("Analytics")
+            .navigationDestination(for: Project.self) { project in
+                ProjectDetailScreen(project: project)
+            }
+            .navigationDestination(for: WorkItem.self) { item in
+                WorkItemDetailView(item: item)
+            }
+            .navigationDestination(for: AnalyticsDetails.self) { details in
+                AnalyticsDetailsScreen(
+                    details: details,
+                    viewModel: AnalyticsDetailsViewModel(projectService: viewModel.projectService)
+                )
+            }
         }
-        .onAppear { viewModel.loadAnalytics() }
+        .task { await viewModel.loadAnalytics() }
     }
 }

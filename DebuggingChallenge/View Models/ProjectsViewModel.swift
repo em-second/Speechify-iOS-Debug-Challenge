@@ -1,6 +1,7 @@
 import Combine
 
-class ProjectsViewModel: ObservableObject {
+@MainActor
+final class ProjectsViewModel: ObservableObject {
     @Published var projects: [Project] = []
     @Published var isLoading: Bool = false
     let projectService: ProjectService
@@ -9,12 +10,10 @@ class ProjectsViewModel: ObservableObject {
         self.projectService = projectService
     }
 
-    func loadProjects() {
-        Task {
-            isLoading = true
-            let fetchedProjects = await projectService.fetchProjects()
-            projects = fetchedProjects
-            isLoading = false
-        }
+    func loadProjects() async {
+        isLoading = true
+        let fetchedProjects = await projectService.fetchProjects()
+        projects = fetchedProjects
+        isLoading = false
     }
 }

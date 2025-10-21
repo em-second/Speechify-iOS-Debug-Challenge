@@ -58,6 +58,6 @@ struct AnalyticsDetailsScreen: View {
             }
         }
         .navigationTitle(details.title)
-        .onAppear { viewModel.loadRecentProjects() }
+        .task { await viewModel.loadRecentProjects() }
     }
 }

@@ -40,42 +40,56 @@ final class DefaultReminderService: ReminderService {
     }
 
     func fetchReminders(completion: @escaping ([Reminder]) -> Void) {
-        var reminders: [Reminder] = []
+        // Fetch three pages concurrently using callbacks and a DispatchGroup
+        let group = DispatchGroup()
+        let syncQueue = DispatchQueue(label: "reminder.collection.queue")
+        var all: [Reminder] = []
 
-        for _ in 0 ..< 3 {
-            dataSource.fetchReminders {
-                reminders.append(contentsOf: $0)
+        for _ in 0..<3 {
+            group.enter()
+            dataSource.fetchReminders { page in
+                // Ensure thread-safe accumulation
+                syncQueue.async {
+                    all.append(contentsOf: page)
+                    group.leave()
+                }
             }
         }
 
-        completion(reminders)
+        group.notify(queue: .main) {
+            completion(all)
+        }
     }
 
     func remindersPublisher() -> AnyPublisher<[Reminder], Never> {
-        var reminders: [Reminder] = []
-
-        return Future { promise in
-            (0..<3).forEach { _ in
-                self.dataSource.fetchReminders { newReminders in
-                    reminders.append(contentsOf: newReminders)
+        // Create three independent publishers that each fetch a page
+        let ds = dataSource
+        let pagePublishers: [AnyPublisher<[Reminder], Never>] = (0..<3).map { _ in
+            Deferred {
+                Future<[Reminder], Never> { promise in
+                    ds.fetchReminders { reminders in
+                        promise(.success(reminders))
+                    }
                 }
             }
-            promise(.success(reminders))
+            .eraseToAnyPublisher()
         }
-        .eraseToAnyPublisher()
+
+        // Merge all three, collect once all have emitted, and flatten
+        return Publishers.MergeMany(pagePublishers)
+            .collect(3)
+            .map { $0.flatMap { $0 } }
+            .eraseToAnyPublisher()
     }
 
     func fetchRemindersAsync() async -> [Reminder] {
-        var reminders: [Reminder] = []
+        // Fetch three pages concurrently using the async API (no callback bridging)
+        async let page1: [Reminder] = dataSource.fetchReminders()
+        async let page2: [Reminder] = dataSource.fetchReminders()
+        async let page3: [Reminder] = dataSource.fetchReminders()
 
-        for _ in 0..<3 {
-            Task {
-                let fetched = await self.dataSource.fetchReminders()
-                reminders.append(contentsOf: fetched)
-            }
-        }
-
-        return reminders
+        let pages = await [page1, page2, page3]
+        return pages.flatMap { $0 }
     }
 }
 /*
@@ -98,3 +112,4 @@ protocol ReminderDataSource: AnyObject {
     func fetchReminders(completion: @escaping ([Reminder]) -> Void)
     func fetchReminders() async -> [Reminder]
 }
+

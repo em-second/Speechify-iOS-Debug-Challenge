@@ -3,7 +3,15 @@ import UIKit
 import SwiftUI
 
 class LoaderView: UIView {
-    var animated: Bool = false
+    var animated: Bool = false {
+        didSet {
+            if animated {
+                startTimer()
+            } else {
+                stopTimer()
+            }
+        }
+    }
 
     private(set) var progressSubject = CurrentValueSubject<Float, Never>(0.0)
 
@@ -11,12 +19,13 @@ class LoaderView: UIView {
     private let progressLayer = CAShapeLayer()
     private let trackLayer = CAShapeLayer()
 
+    @MainActor deinit {
+        timer?.invalidate()
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         setupLayers()
-        if animated {
-            startTimer()
-        }
     }
 
     required init?(coder: NSCoder) {
@@ -50,13 +59,23 @@ class LoaderView: UIView {
     }
 
     private func startTimer() {
-        timer = Timer.scheduledTimer(withTimeInterval: 0.04, repeats: true) { [unowned self] _ in
-            progressSubject.value += 0.1
-            if progressSubject.value > 1.0 {
-                progressSubject.value = 0.0
-            }
-            progressLayer.strokeEnd = CGFloat(progressSubject.value)
+        // Avoid creating multiple timers
+        guard timer == nil else { return }
+        // Schedule on the main run loop; selector avoids Sendable closure capture of @MainActor state
+        timer = Timer.scheduledTimer(timeInterval: 0.2, target: self, selector: #selector(handleTimerTick(_:)), userInfo: nil, repeats: true)
+    }
+
+    private func stopTimer() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    @objc private func handleTimerTick(_ timer: Timer) {
+        progressSubject.value += 0.1
+        if progressSubject.value > 1.0 {
+            progressSubject.value = 0.0
         }
+        progressLayer.strokeEnd = CGFloat(progressSubject.value)
     }
 }
 
@@ -71,8 +90,10 @@ struct Loader: UIViewRepresentable {
     func makeUIView(context: Context) -> LoaderView {
         let view = LoaderView(frame: .zero)
         view.progressSubject
-            .sink { context.coordinator.updateProgress($0) }
-            .store(in: &context.coordinator.subscriptons)
+            .sink { [weak coordinator = context.coordinator] value in
+                coordinator?.updateProgress(value)
+            }
+            .store(in: &context.coordinator.subscriptions)
         view.animated = animated
         return view
     }
@@ -83,7 +104,7 @@ struct Loader: UIViewRepresentable {
 
     class Coordinator: NSObject {
         var progress: Binding<Float>
-        var subscriptons = Set<AnyCancellable>()
+        var subscriptions = Set<AnyCancellable>()
 
         init(progress: Binding<Float>) {
             self.progress = progress
